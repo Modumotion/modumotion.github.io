@@ -35,7 +35,6 @@
     button:hover { border-color: var(--accent); }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-    button.danger { background: var(--err); color: light-dark(#ffffff, #1a0b0b); border-color: var(--err); font-weight: bold; }
 
     #grid, #heights { display: grid; gap: 3px; max-width: 360px; margin: 0 auto; }
     #grid { grid-template-columns: repeat(8, 1fr); touch-action: none; user-select: none; }
@@ -85,7 +84,6 @@
       <div class="row">
         <button id="connect">Connect to Table</button>
         <button id="home" disabled>Home</button>
-        <button id="stop" class="danger" disabled>Stop</button>
         <button id="send" class="primary" disabled>Send to Table</button>
       </div>
       <div id="status" aria-live="polite">Not connected.</div>
@@ -208,7 +206,6 @@
     const connectBtn = $("connect");
     const sendBtn = $("send");
     const homeBtn = $("home");
-    const stopBtn = $("stop");
 
     let port, writer, reader, replyTimer;
     let buffer = "";
@@ -216,13 +213,12 @@
     let cellsStarted = 0;
     let lastAction = null;
 
-    const busy = () => state === "sending" || state === "running" || state === "homing" || state === "stopping";
+    const busy = () => state === "sending" || state === "running" || state === "homing";
 
     function setStatus(text, kind = "") {
       statusEl.textContent = text;
       statusEl.className = kind;
       progressEl.hidden = state !== "running";
-      stopBtn.disabled = !busy() || state === "stopping";
     }
 
     function showProgress() {
@@ -361,26 +357,6 @@
         await writer.write(Uint8Array.of(0xaa, 0x48));
       } catch (err) {
         fail("Send failed: " + err.message);
-      }
-    };
-
-    stopBtn.onclick = async () => {
-      if (!writer || !busy() || state === "stopping") return;
-      clearTimeout(replyTimer);
-      state = "stopping";
-      lastAction = "stop";
-      setStatus("Stopping...", "busy");
-      replyTimer = setTimeout(() => {
-        if (state === "stopping") {
-          state = "ready";
-          setStatus("The table did not confirm the stop. If it is still moving, cut the motor power.", "error");
-        }
-      }, 4000);
-      try {
-        await writer.write(Uint8Array.of(0xaa, 0x53));
-      } catch (err) {
-        state = "ready";
-        setStatus("Stop could not be sent: " + err.message + ". If the table is still moving, cut the motor power.", "error");
       }
     };
 
